@@ -1,0 +1,23 @@
+# Pinned Python dependencies for the SRP-HUBO reproducibility artifact.
+# Tested against Python 3.11.
+numpy>=2.2,<3.0
+scipy>=1.15,<2.0
+pandas>=2.3,<3.0
+matplotlib>=3.10,<4.0
+
+# Quantum simulation
+qiskit>=2.0,<3.0
+qiskit-aer>=0.14
+quimb>=1.11,<2.0
+cotengra>=0.5
+
+# Classical LP/MILP (MILP-relax baseline)
+highspy>=1.7
+pulp>=2.7
+pyscipopt>=4.4
+
+# Data retrieval (panel build)
+yfinance>=0.2.40
+
+# Stats
+statsmodels>=0.14

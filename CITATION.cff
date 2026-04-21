@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "SRP-HUBO: A Scale-Robust Benchmarking Protocol for QAOA on Higher-Order Portfolio HUBOs"
+version: "1.0.0"
+date-released: "2026-04-19"
+license: "MIT"
+type: software
+authors:
+  - family-names: "Joseph"
+    given-names: "Ria Rushin"
+    email: "ria.joseph@deakin.edu.au"
+    affiliation: "School of Information Technology, Deakin University, Melbourne, Australia"
+  - family-names: "Joseph"
+    given-names: "Snia"
+    email: "snia.tapmimpl2024@learner.manipal.edu"
+    affiliation: "Department of Accounting, Economics and Finance, T. A. Pai Management Institute, Manipal, India"
+repository-code: "https://github.com/ria6683/srp-hubo"
+abstract: >-
+  Reproducibility artifact accompanying the IEEE Transactions on
+  Quantum Engineering submission "SRP-HUBO: A Scale-Robust Benchmarking
+  Protocol and Engineering Study of QAOA on Higher-Order Portfolio
+  HUBOs".  Contains the full benchmark panel (DJ30 + 4 synthetic
+  regimes), every classical and QAOA solver used in the paper, and
+  end-to-end scripts that regenerate every reported number and figure.
+keywords:
+  - QAOA
+  - benchmarking
+  - portfolio optimization
+  - HUBO
+  - quantum engineering
+  - reproducibility

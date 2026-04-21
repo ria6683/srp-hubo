@@ -1,0 +1,34 @@
+{
+  "best_combo": "basin_hopping + random + p=2",
+  "best_median_gap": 0.0,
+  "best_mean_gap": 7.023805502761411e-05,
+  "best_exact_rate": 0.6571428571428571,
+  "nier_combo": "COBYLA + bals_warm + p=1",
+  "nier_median_gap": 5.954637874543457e-05,
+  "nier_mean_gap": 0.0007375941924004728,
+  "nier_exact_rate": 0.37142857142857144,
+  "paired_wilcoxon_one_sided_p": 0.011493999403798015,
+  "paired_wilcoxon_two_sided_p": 0.02298799880759603,
+  "paired_median_diff": -2.8470642883783484e-05,
+  "paired_mean_diff": -0.0006673561373728587,
+  "cobyla_random_p1_median": 0.0,
+  "cobyla_random_p1_mean": 0.0012946517206265343,
+  "worst_combo": "basin_hopping + random + p=1",
+  "worst_median_gap": 0.0070425663251147,
+  "worst_mean_gap": 0.014257839893610626,
+  "marginal_optimizer_medians": {
+    "COBYLA": 0.0001088892048825,
+    "L-BFGS-B": 8.789441148450017e-05,
+    "basin_hopping": 0.0001347223203067
+  },
+  "marginal_init_medians": {
+    "bals_warm": 0.0001521600566818,
+    "random": 4.0339797189652894e-05,
+    "warmstart": 0.0001489501249266
+  },
+  "marginal_p_medians": {
+    "1": 0.0001079187281744,
+    "2": 6.393574385358125e-05,
+    "3": 0.0001489501249266
+  }
+}
