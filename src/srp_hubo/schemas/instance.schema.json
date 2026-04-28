@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://srp-hubo.org/schemas/instance.schema.json",
+  "title": "SRP-HUBO Instance",
+  "description": "Serialised higher-order portfolio benchmark instance. Matches the fields of srp_hubo.Instance.",
+  "type": "object",
+  "required": [
+    "schema_version", "id", "n_assets", "n_qubits", "bits_per_asset",
+    "max_shares", "prices", "mu", "sigma", "coskew", "cokurt",
+    "budget", "risk_aversion", "skew_pref", "kurt_aversion", "seed"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "description": "Unique instance identifier; used as RNG salt.",
+      "minLength": 1
+    },
+    "n_assets": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of distinct assets in the instance."
+    },
+    "n_qubits": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Total binary variables = n_assets * bits_per_asset."
+    },
+    "bits_per_asset": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "max_shares": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "2**bits_per_asset - 1."
+    },
+    "tickers": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Optional list of asset symbols; length must equal n_assets if present."
+    },
+    "prices": {
+      "type": "array",
+      "items": {"type": "number", "exclusiveMinimum": 0},
+      "description": "Per-share dollar price for each asset; length n_assets."
+    },
+    "mu": {
+      "type": "array",
+      "items": {"type": "number"},
+      "description": "Per-share expected return; length n_assets."
+    },
+    "sigma": {
+      "type": "array",
+      "description": "Covariance matrix (n_assets x n_assets).",
+      "items": {
+        "type": "array",
+        "items": {"type": "number"}
+      }
+    },
+    "coskew": {
+      "type": "array",
+      "description": "Co-skewness tensor (n_assets x n_assets x n_assets)."
+    },
+    "cokurt": {
+      "type": "array",
+      "description": "Co-kurtosis tensor (n_assets x n_assets x n_assets x n_assets)."
+    },
+    "budget": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Capital budget in dollars."
+    },
+    "risk_aversion": {
+      "type": "number",
+      "minimum": 0
+    },
+    "skew_pref": {
+      "type": "number"
+    },
+    "kurt_aversion": {
+      "type": "number",
+      "minimum": 0
+    },
+    "seed": {
+      "type": "integer"
+    }
+  },
+  "additionalProperties": false
+}

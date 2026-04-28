@@ -26,6 +26,91 @@ class PairTest:
     direction: str  # "method_better" or "baseline_better" or "tie"
 
 
+# ---------------------------------------------------------------------------
+# Wilcoxon-based TOST for equivalence
+# ---------------------------------------------------------------------------
+
+@dataclass
+class TOSTResult:
+    """Result of a paired two-one-sided-test of equivalence.
+
+    Equivalence is declared (``equivalent=True``) when BOTH one-sided
+    Wilcoxon signed-rank tests reject at level ``alpha``.  ``p_tost`` is
+    the larger of the two one-sided p-values: it is the standard TOST
+    summary p-value.
+    """
+    delta: float
+    alpha: float
+    n: int
+    n_nonzero: int
+    p_lower: float  # H0: median(a-b) <= -delta  (test requires positive shift)
+    p_upper: float  # H0: median(a-b) >= +delta  (test requires negative shift)
+    p_tost: float
+    equivalent: bool
+    median_diff: float
+
+
+def tost_wilcoxon(a: np.ndarray, b: np.ndarray,
+                  delta: float,
+                  alpha: float = 0.05) -> TOSTResult:
+    """Paired Wilcoxon-based TOST.
+
+    For each direction we shift the paired-difference vector by ``delta``
+    and run a one-sided signed-rank test:
+
+      * ``p_upper`` tests whether ``median(a-b) < +delta`` (i.e. ``a`` is
+        not *worse* than ``b`` by more than the equivalence margin).
+      * ``p_lower`` tests whether ``median(a-b) > -delta`` (i.e. ``a`` is
+        not *better* than ``b`` by more than the equivalence margin).
+
+    Equivalence is claimed at level ``alpha`` when both p-values reject.
+    ``delta`` is pre-registered; for scale-robust gaps we use
+    ``delta = 1e-3`` throughout the paper.
+    """
+    a = np.asarray(a, dtype=float)
+    b = np.asarray(b, dtype=float)
+    d = a - b
+    if len(d) < 3 or delta <= 0.0:
+        return TOSTResult(delta=delta, alpha=alpha, n=len(d),
+                          n_nonzero=0,
+                          p_lower=float("nan"), p_upper=float("nan"),
+                          p_tost=float("nan"),
+                          equivalent=False,
+                          median_diff=float(np.median(d)) if len(d) else float("nan"))
+
+    nz = int(np.count_nonzero(d))
+    # Upper test: H0: shift >= +delta vs H1: shift < +delta.
+    # We subtract +delta so that "a - b - delta" should be negative under H1.
+    d_upper = d - delta
+    # Lower test: H0: shift <= -delta vs H1: shift > -delta.
+    # We subtract -delta so that "a - b + delta" should be positive under H1.
+    d_lower = d + delta
+
+    try:
+        p_upper = float(stats.wilcoxon(d_upper, alternative="less",
+                                       zero_method="wilcox").pvalue)
+    except ValueError:
+        p_upper = float("nan")
+    try:
+        p_lower = float(stats.wilcoxon(d_lower, alternative="greater",
+                                       zero_method="wilcox").pvalue)
+    except ValueError:
+        p_lower = float("nan")
+
+    if np.isnan(p_upper) or np.isnan(p_lower):
+        p_tost = float("nan")
+        equivalent = False
+    else:
+        p_tost = float(max(p_upper, p_lower))
+        equivalent = (p_upper < alpha) and (p_lower < alpha)
+
+    return TOSTResult(delta=delta, alpha=alpha, n=len(d),
+                      n_nonzero=nz,
+                      p_lower=p_lower, p_upper=p_upper,
+                      p_tost=p_tost, equivalent=equivalent,
+                      median_diff=float(np.median(d)))
+
+
 def wilcoxon_paired(df: pd.DataFrame, metric: str,
                     method: str, baseline: str,
                     alternative: str = "less") -> PairTest:

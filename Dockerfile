@@ -1,18 +1,29 @@
 # Dockerfile for the SRP-HUBO reproducibility artifact.
 #
-# Produces an image that can rerun every experiment end-to-end.
+# Produces an image that can rerun every experiment end-to-end and
+# ships the Phase-4 library refactor (Solver ABC, conformance harness,
+# JSON schemas, srp-hubo-lint/check CLIs, HiGHS/CBC MILP fallback, pytest
+# suite).
 #
 # Build:
-#   docker build -t srp-hubo:v1.0 .
+#   docker build -t srp-hubo:v2.0 .
 #
-# Run all experiments (will take ~1 hour on a laptop-class CPU):
+# Run all experiments (will take ~5.4 core-hours on a laptop):
 #   docker run --rm -v "$PWD/results:/work/results" \
-#              -v "$PWD/../paper:/paper" srp-hubo:v1.0 \
-#              bash scripts/run_all.sh
+#              -v "$PWD/../paper:/paper" srp-hubo:v2.0 \
+#              bash scripts/run_all.sh --tqe-full
+#
+# Run the pytest library suite (< 2s):
+#   docker run --rm srp-hubo:v2.0 python -m pytest src/srp_hubo/tests/ -v
 #
 # Drop into a shell for interactive use:
-#   docker run --rm -it srp-hubo:v1.0
+#   docker run --rm -it srp-hubo:v2.0
 FROM python:3.11-slim
+
+LABEL org.opencontainers.image.title="srp-hubo"
+LABEL org.opencontainers.image.version="2.0.0"
+LABEL org.opencontainers.image.licenses="MIT"
+LABEL org.opencontainers.image.source="https://github.com/ria6683/srp-hubo"
 
 # System deps for matplotlib and scientific Python
 RUN apt-get update && apt-get install -y --no-install-recommends \

@@ -155,7 +155,100 @@ def build_q_grid_heatmap(q_grid_csv, fig_path):
     print(f"Wrote {fig_path}")
 
 
+def build_dolan_more_fig(profile_csv, fig_path):
+    """Plot rho_s(tau) for every solver on the DJ30 panel.
+
+    Solvers are partitioned into four visual groups so the legend
+    stays readable:
+      * cluster = {exact, BALS, PT, SA, tabu}      -> solid, heavy
+      * other   = {GA, bSB, MILP-round, continuous} -> dashed, medium
+      * QAOA    = {vanilla, BALS-warm, Egger-warm}  -> dotted, thin
+      * ablations (bals_no_*, bals_single_start)    -> dash-dot, light
+    Colour palette is distinct within group.  The legend prints
+    $\\rho_s(1)$ next to each entry so the ordering at the left edge
+    matches the ordering reported in Table~II / the log.
+    """
+    if not pathlib.Path(profile_csv).exists():
+        print(f"Skipping {fig_path}: {profile_csv} missing")
+        return
+    prof = pd.read_csv(profile_csv)
+    if prof.empty:
+        print(f"Skipping {fig_path}: empty {profile_csv}")
+        return
+
+    # Group assignments (order within group = rho_s(1) descending).
+    GROUPS = {
+        "cluster":   {"exact", "BALS", "PT", "SA", "tabu"},
+        "other":     {"GA", "bSB", "MILP-round", "continuous"},
+        "QAOA":      {"QAOA (vanilla)", "QAOA (BALS-warm)",
+                      "QAOA (Egger-warm)"},
+    }
+    STYLE = {
+        "cluster":   dict(linestyle="-",  linewidth=2.2, alpha=0.95),
+        "other":     dict(linestyle="--", linewidth=1.5, alpha=0.85),
+        "QAOA":      dict(linestyle=":",  linewidth=1.6, alpha=0.9),
+        "ablation":  dict(linestyle="-.", linewidth=1.0, alpha=0.65),
+    }
+    PALETTE = {
+        "cluster": ["#000000", "#d62728", "#1f77b4",
+                    "#2ca02c", "#9467bd"],         # exact=black, BALS=red, PT=blue, SA=green, tabu=purple
+        "other":   ["#ff7f0e", "#8c564b", "#e377c2", "#7f7f7f"],
+        "QAOA":    ["#17becf", "#bcbd22", "#cc66cc"],
+        "ablation": ["#aaaaaa"] * 5,
+    }
+
+    def classify(solver):
+        for grp, members in GROUPS.items():
+            if solver in members:
+                return grp
+        return "ablation"
+
+    rho1 = (prof[prof.tau == prof.tau.min()]
+            .sort_values("rho", ascending=False))
+    # Build an ordered list per group (descending rho(1)), which
+    # determines both legend order and palette assignment.
+    group_order = {grp: [] for grp in STYLE}
+    for solver in rho1.solver:
+        group_order[classify(solver)].append(solver)
+
+    fig, ax = plt.subplots(figsize=(6.2, 3.7))
+    legend_handles = []
+    for grp in ["cluster", "other", "QAOA", "ablation"]:
+        palette = PALETTE[grp]
+        for i, solver in enumerate(group_order[grp]):
+            sub = prof[prof.solver == solver].sort_values("tau")
+            if sub.empty:
+                continue
+            colour = palette[i % len(palette)]
+            rho1_val = float(sub.iloc[0].rho)
+            label = rf"{solver} ($\rho{{=}}{rho1_val:.2f}$)"
+            h, = ax.plot(sub.tau, sub.rho, color=colour, label=label,
+                         **STYLE[grp])
+            legend_handles.append(h)
+
+    ax.set_xscale("log")
+    ax.set_xlabel(r"performance ratio $\tau$")
+    ax.set_ylabel(r"$\rho_s(\tau)$")
+    ax.set_ylim(-0.02, 1.04)
+    ax.set_xlim(1.0, prof.tau.max())
+    ax.axvline(1.0, color="k", alpha=0.25, linewidth=0.8)
+    ax.grid(alpha=0.3, linestyle=":")
+    ax.legend(handles=legend_handles, frameon=False, fontsize=6.5,
+              ncol=2, loc="lower right", handlelength=2.4,
+              columnspacing=0.8)
+    fig.tight_layout()
+    fig.savefig(fig_path, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Wrote {fig_path}")
+
+
 def build_mps_deep_fig(mps_csv, fig_path):
+    """EXP-K figure: median gap vs qubit count.
+
+    Colour encodes $(p, \\chi)$ so vanilla/BALS-warm pairs share colour;
+    linestyle (dashed=vanilla, solid=BALS-warm) encodes variant to match
+    the caption in main_tqe.tex.  Integer ticks on x.
+    """
     if not pathlib.Path(mps_csv).exists():
         print(f"Skipping {fig_path}: {mps_csv} missing")
         return
@@ -163,18 +256,32 @@ def build_mps_deep_fig(mps_csv, fig_path):
     if df.empty:
         print(f"Skipping {fig_path}: empty {mps_csv}")
         return
+    # Stable colour per (p, chi)
+    palette = {
+        (2, 64):  "#1f77b4",  # blue
+        (3, 64):  "#2ca02c",  # green
+        (2, 128): "#ff7f0e",  # orange
+        (3, 128): "#d62728",  # red
+    }
+
     fig, ax = plt.subplots(figsize=(5.5, 3.3))
-    for (variant, p, chi), sub in df.groupby(["variant", "p", "bond_dim"]):
-        key = f"{variant[:6]} p={p} chi={chi}"
-        med = sub.groupby("n_qubits").normalised_gap.median().sort_index()
-        ls = "-" if variant == "bals_warmstart" else "--"
-        ax.plot(med.index, med.values.clip(min=1e-6), ls, marker="o",
-                label=key)
+    legend_entries = []
+    for (p, chi), sub in df.groupby(["p", "bond_dim"]):
+        colour = palette.get((int(p), int(chi)), None)
+        for variant, v_sub in sub.groupby("variant"):
+            med = v_sub.groupby("n_qubits").normalised_gap.median().sort_index()
+            is_warm = variant == "bals_warmstart"
+            ls = "-" if is_warm else "--"
+            v_label = "BALS-warm" if is_warm else "vanilla"
+            label = rf"{v_label}, $p{{=}}{int(p)}$, $\chi{{=}}{int(chi)}$"
+            ax.plot(med.index, med.values.clip(min=1e-6), ls, marker="o",
+                    color=colour, label=label, linewidth=1.4, markersize=4)
+
     ax.set_yscale("log")
-    ax.set_xlabel("qubit count $n$")
-    ax.set_ylabel("median scale-robust gap")
-    ax.set_title("EXP-K: MPS-QAOA scaling deep")
-    ax.legend(frameon=False, fontsize=7, ncol=2)
+    ax.set_xlabel(r"qubit count $n$")
+    ax.set_ylabel(r"median scale-robust gap $g(\hat z)$")
+    ax.set_xticks(sorted(df.n_qubits.unique()))
+    ax.legend(frameon=False, fontsize=7, ncol=2, loc="upper left")
     ax.grid(alpha=0.3, linestyle=":")
     fig.tight_layout()
     fig.savefig(fig_path, bbox_inches="tight")
@@ -190,6 +297,8 @@ def main() -> None:
     ap.add_argument("--q-grid-csv", default="results/q_grid.csv")
     ap.add_argument("--mps-deep-csv", default="results/mps_scaling_deep.csv")
     ap.add_argument("--bootstrap-csv", default="results/bootstrap_ci.csv")
+    ap.add_argument("--dolan-more-csv",
+                    default="results/dolan_more_profile_dj30.csv")
     ap.add_argument("--fig-dir", default="../paper/figures")
     ap.add_argument("--snippets-out", default="../paper/tables/snippets_tqe.tex")
     args = ap.parse_args()
@@ -201,6 +310,8 @@ def main() -> None:
                          pathlib.Path(args.fig_dir) / "fig_q_grid_heatmap.pdf")
     build_mps_deep_fig(args.mps_deep_csv,
                        pathlib.Path(args.fig_dir) / "fig_mps_scaling_deep.pdf")
+    build_dolan_more_fig(args.dolan_more_csv,
+                         pathlib.Path(args.fig_dir) / "fig_dolan_more.pdf")
 
 
 if __name__ == "__main__":

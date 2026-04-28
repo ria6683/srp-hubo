@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://srp-hubo.org/schemas/result.schema.json",
+  "title": "SRP-HUBO Result Certificate",
+  "description": "Serialised result certificate as produced by SolverResult.as_certificate().",
+  "type": "object",
+  "required": [
+    "schema_version", "solver", "instance_id", "lambda", "x",
+    "f_lambda", "runtime_s", "budget_utilisation", "budget_ok"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "solver": {
+      "type": "string",
+      "description": "Registered solver name (matches srp_hubo.list_solvers()).",
+      "minLength": 1
+    },
+    "instance_id": {
+      "type": "string",
+      "description": "id of the instance this certificate applies to.",
+      "minLength": 1
+    },
+    "lambda": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Budget-penalty multiplier used by the solver."
+    },
+    "x": {
+      "type": "array",
+      "items": {"type": "integer", "minimum": 0},
+      "description": "Integer share-count vector, length n_assets."
+    },
+    "f_lambda": {
+      "type": "number",
+      "description": "Penalised objective value at x."
+    },
+    "runtime_s": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Wall-clock seconds consumed by the solver on this instance."
+    },
+    "budget_utilisation": {
+      "type": "number",
+      "description": "(prices . x) / budget; ideally in [0.95, 1.05]."
+    },
+    "budget_ok": {
+      "type": "boolean",
+      "description": "True iff budget_utilisation ∈ [0.95, 1.05]."
+    },
+    "seed": {
+      "type": "integer",
+      "description": "Master seed passed to the solver (optional)."
+    },
+    "gap": {
+      "type": "number",
+      "description": "Optional pre-computed scale-robust normalised gap."
+    },
+    "meta": {
+      "type": "object",
+      "description": "Solver-specific telemetry (free-form)."
+    }
+  },
+  "additionalProperties": true
+}

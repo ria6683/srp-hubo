@@ -1,10 +1,13 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "SRP-HUBO: A Scale-Robust Benchmarking Protocol for QAOA on Higher-Order Portfolio HUBOs"
-version: "1.0.0"
-date-released: "2026-04-19"
+version: "2.0.0"
+date-released: "2026-04-22"
 license: "MIT"
 type: software
+# Replace with the DOI minted for v2.0 on Zenodo; the line below is a
+# placeholder and should be updated before paper submission.
+doi: "10.5281/zenodo.19689983"
 authors:
   - family-names: "Joseph"
     given-names: "Ria Rushin"

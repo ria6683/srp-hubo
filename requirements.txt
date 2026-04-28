@@ -21,3 +21,9 @@ yfinance>=0.2.40
 
 # Stats
 statsmodels>=0.14
+
+# Schema validation (srp-hubo-lint CLI)
+jsonschema>=3.2
+
+# Test runner
+pytest>=7.0

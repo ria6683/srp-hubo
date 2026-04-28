@@ -4,6 +4,44 @@ All notable changes to the SRP-HUBO artifact are documented in this file.
 The format is based on Keep a Changelog; the artifact uses
 [semantic versioning](https://semver.org).
 
+## [2.0.0] - 2026-04-22 (TQE major-revision response)
+
+### Added
+- `src/srp_hubo/` library subpackage (Phase-4 refactor):
+  - `Solver` ABC + `register_solver` decorator + 14 built-in adapters
+    under paper-stable names (`bals`, `sa`, `tabu`, `ga`, `pt`, `exact`,
+    `continuous`, `milp_round`, `bsb`, `qaoa_vanilla`, `qaoa_warm`,
+    `qaoa_bals_warm`, plus two BALS ablations).
+  - `check_solver()` conformance harness with 9 checks
+    (instantiability, return type, shape/dtype/range, `f_lambda`
+    consistency, runtime sanity, determinism, scale-invariance of the
+    gap).
+  - Draft-07 JSON schemas for serialised instances and result
+    certificates.
+  - `srp-hubo-lint` CLI (schema + semantic validation) and
+    `srp-hubo-check` CLI (conformance driver).
+  - 25-test pytest suite covering objective math, gap scale-invariance,
+    BALS, the conformance harness, and schema round-tripping (< 2 s).
+- HiGHS / CBC open-source MILP backend in `src/miqp.py`; backend is
+  auto-resolved at call time and reported through
+  `SolverResult.meta["backend_used"]`.  Gurobi remains opt-in.
+- `docs/developer.md`: architecture, solver-implementation guide, CLI
+  reference, deferred-items list.
+- Dolan-Moré performance profile (`scripts/27_dolan_more.py`,
+  `results/dolan_more_*.csv`, §VI-G of the paper).
+
+### Changed
+- Penalty / Holm-Bonferroni family expanded from 10 pairs to 11 pairs
+  (added BALS-warm QAOA vs. BALS).
+- Proposition 2 "Conditional scale invariance" replaces the earlier
+  unconditional statement; ε-floor regime boundary is now explicit.
+- Paper-visible artifact tag bumped from `srp-hubo:v1.0` to
+  `srp-hubo:v2.0`; new Zenodo DOI minted for v2.0 (see `CITATION.cff`).
+
+### Fixed
+- `jsonschema` draft-version compatibility: schemas now declare
+  Draft-07 so the bundled validator works under `jsonschema>=3.2`.
+
 ## [1.0.0] - 2026-04-19 (TQE submission)
 
 ### Added

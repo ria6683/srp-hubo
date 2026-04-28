@@ -1,13 +1,14 @@
-"""MIP-relaxation classical baseline via HiGHS (open-source).
+"""MIP-relaxation classical baseline with pluggable open-source backends.
 
 The higher-order objective contains cubic and quartic terms, so it is not
 directly an MIQP.  We use two complementary strategies:
 
   * `mip_quadratic_relaxation` drops the third- and fourth-order co-moments
-    and solves the resulting integer QP with HiGHS via the PuLP interface
-    (HiGHS handles only MILPs; we therefore linearise the quadratic using
-    McCormick envelopes on pairwise bilinear terms x_i * x_j for
-    bits_per_asset == 1, and fall back to Taylor linearisation otherwise).
+    and solves the resulting integer QP with an open-source MILP solver
+    (HiGHS by default, CBC as a hard-install-free fallback).  HiGHS handles
+    only MILPs; we therefore linearise the quadratic using McCormick
+    envelopes on pairwise bilinear terms x_i * x_j for bits_per_asset == 1,
+    and fall back to Taylor linearisation otherwise.
 
   * `milp_linearised` additionally adds a piecewise-linear approximation of
     the cubic and quartic terms around the continuous-relaxation optimum,
@@ -16,7 +17,18 @@ directly an MIQP.  We use two complementary strategies:
 Both produce an *integer-feasible* solution on which the full higher-order
 objective can be evaluated, so the resulting point is directly comparable to
 BALS / QAOA.  They serve as a reviewer-reassuring "what does a commercial-
-grade open-source MIP solver achieve" baseline.
+grade open-source MIP solver achieve" baseline (R1-M3 / J9: no hard
+dependency on Gurobi; HiGHS is MIT-licensed and `pip install highspy` is
+sufficient).
+
+Backend selection
+-----------------
+
+``backend="auto"`` (default) picks the first available of
+``("highs", "cbc")``.  Set ``backend="highs"`` or ``backend="cbc"`` to force
+a specific solver; ``backend="gurobi"`` is honoured if ``gurobipy`` is
+importable and a valid licence is present, otherwise it raises.  The actual
+backend used is reported in ``MIPResult.backend_used``.
 """
 from __future__ import annotations
 
@@ -30,6 +42,46 @@ import pulp
 from .instances import Instance
 from .objective import penalised_objective
 
+_BACKENDS = ("auto", "highs", "cbc", "gurobi")
+
+
+def _select_backend(backend: str, time_limit: float):
+    """Return (pulp solver, resolved_name) honouring the backend preference.
+
+    The resolved name is one of ``"highs"``, ``"cbc"``, ``"gurobi"`` -- never
+    ``"auto"`` -- so callers can log exactly which solver ran.
+    """
+    if backend not in _BACKENDS:
+        raise ValueError(
+            f"unknown backend '{backend}'; expected one of {_BACKENDS}"
+        )
+
+    tried = []
+    candidates = (("highs", "cbc") if backend == "auto" else (backend,))
+    for name in candidates:
+        if name == "highs":
+            solver = pulp.HiGHS_CMD(msg=False, timeLimit=time_limit)
+            if solver.available():
+                return solver, "highs"
+            tried.append("highs (not available)")
+        elif name == "cbc":
+            solver = pulp.PULP_CBC_CMD(msg=False, timeLimit=time_limit)
+            if solver.available():
+                return solver, "cbc"
+            tried.append("cbc (not available)")
+        elif name == "gurobi":
+            try:
+                solver = pulp.GUROBI_CMD(msg=False, timeLimit=time_limit)
+                if solver.available():
+                    return solver, "gurobi"
+            except Exception as exc:  # pragma: no cover
+                tried.append(f"gurobi ({type(exc).__name__})")
+            else:
+                tried.append("gurobi (not available)")
+    raise RuntimeError(
+        f"no MILP backend available; tried: {', '.join(tried) or backend}"
+    )
+
 
 @dataclass
 class MIPResult:
@@ -38,6 +90,7 @@ class MIPResult:
     runtime_s: float
     status: str
     objective_used: str  # "quadratic" or "linearised_higher_order"
+    backend_used: str = ""  # "highs" / "cbc" / "gurobi" — whichever actually ran
 
 
 def _build_qp_milp(inst: Instance, lam: float) -> tuple[pulp.LpProblem, dict]:
@@ -93,12 +146,18 @@ def _build_qp_milp(inst: Instance, lam: float) -> tuple[pulp.LpProblem, dict]:
 
 
 def mip_quadratic_relaxation(inst: Instance, lam: float,
-                             time_limit: float = 30.0) -> MIPResult:
+                             time_limit: float = 30.0,
+                             backend: str = "auto") -> MIPResult:
+    """Round the McCormick-lifted MILP solution and score under the full
+    higher-order objective.
+
+    ``backend`` controls which MILP solver runs underneath; see the module
+    docstring for the resolution order.  The default "auto" prefers HiGHS
+    (open-source) and falls back to CBC.
+    """
     t0 = time.time()
     prob, handles = _build_qp_milp(inst, lam)
-    solver = pulp.HiGHS_CMD(msg=False, timeLimit=time_limit) \
-             if pulp.HiGHS_CMD().available() \
-             else pulp.PULP_CBC_CMD(msg=False, timeLimit=time_limit)
+    solver, backend_used = _select_backend(backend, time_limit)
     status = prob.solve(solver)
     x_val = np.array([int(round(v.value())) for v in handles["x"]], dtype=np.int64)
     x_val = np.clip(x_val, 0, inst.max_shares)
@@ -109,4 +168,5 @@ def mip_quadratic_relaxation(inst: Instance, lam: float,
         runtime_s=time.time() - t0,
         status=pulp.LpStatus[status],
         objective_used="quadratic",
+        backend_used=backend_used,
     )
